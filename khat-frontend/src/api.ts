@@ -143,6 +143,14 @@ export async function apiFetch<T = unknown>(
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
+      // Sign-in expired (tokens last 7 days): go back to the sign-in screen instead of showing "Unauthorized" everywhere.
+      // Only the login check's own message counts — a wrong "current password" is also a 401.
+      const message = (data as { error?: string }).error;
+      if (response.status === 401 && headers['Authorization'] && (message === 'Unauthorized' || message === 'Please sign in again.')) {
+        clearSession();
+        window.location.hash = 'landing';
+        window.location.reload();
+      }
       throw new ApiError(response.status, (data as { error?: string }).error ?? 'Something went wrong');
     }
     return data as T;
