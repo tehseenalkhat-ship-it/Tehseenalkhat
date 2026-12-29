@@ -144,6 +144,7 @@
 .v3t-next-info{display:flex;gap:10px;padding:12px 14px;border-radius:var(--v3t-r);background:var(--v3t-pen-soft);font-size:var(--v3t-fs-sm);line-height:1.55}
 .v3t-next-info svg{flex:none;margin-top:2px;color:var(--v3t-pen)}
 .v3t-chat{scroll-margin-top:72px}
+.v3t-upload-start{display:grid;gap:10px;justify-items:start}
 .v3t-chat .v2-thread{border-radius:var(--v3t-r)}
 
 /* step nav */
@@ -168,7 +169,7 @@
 .v3t-final-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:var(--v3t-r);background:var(--card);color:var(--v3t-pen);border:1px solid color-mix(in srgb,var(--v3t-pen) 45%,var(--line))}
 .v3t-final-text h2{font-family:'Libre Baskerville',Georgia,serif;font-size:var(--v3t-fs-lg)!important;font-weight:400;line-height:1.3}
 .v3t-final-text p{margin-top:6px!important;font-size:var(--v3t-fs-md);line-height:1.55}
-.v3t-final>.btn{grid-column:1/-1;justify-self:start}
+.v3t-final>.btn,.v3t-final>.v3t-upload-start{grid-column:1/-1;justify-self:start}
 .v3t-final.is-complete{border-color:var(--v3t-ok);background:var(--v3t-ok-soft)}
 .v3t-final.is-complete .v3t-final-icon{color:var(--v3t-ok)}
 @media (max-width:480px){.v3t-final{grid-template-columns:1fr}.v3t-final>.btn{justify-self:stretch}.v3t-chat-card>.btn{justify-self:stretch}.v3t-card{padding:16px 14px}}

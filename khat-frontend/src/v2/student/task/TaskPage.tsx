@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, Award, Check, ChevronLeft, Clock3, Download, Info, Lock, MessageCircle, PlayCircle, Printer, RefreshCw, RotateCcw, Send, Sparkles } from 'lucide-react';
-import { apiFetch } from '@/api';
+import { ArrowDown, ArrowLeft, ArrowRight, Award, Check, ChevronLeft, Clock3, Download, Info, Lock, MessageCircle, PlayCircle, Printer, RefreshCw, RotateCcw, Send, Sparkles, Upload } from 'lucide-react';
+import { apiFetch, getSessionUser } from '@/api';
 import { PenLoader } from '@/components/ui';
 import type { EffectivePolicies, Step, StepFile, StepTypeDef, StudentCourse, StudentStepState } from '../../contracts';
 import { openV2, readV2Param, replaceV2Params } from '../../nav';
@@ -116,6 +116,32 @@ function useTaskCourse(courseId: string | null) {
   return { course, loading, error, notice, setNotice, load, policies, typeOf, statusOf, sizes, size, chooseSize, enroll, enrolling, download, downloadingId, setDone };
 }
 type TaskData = ReturnType<typeof useTaskCourse>;
+
+/** Teachers and admins can look at these pages, but only students can join a course and upload. */
+const isPreview = () => getSessionUser()?.role !== 'student';
+
+/** One press: joins the course if needed, then opens the upload window in the chat below. */
+function useUpload(enroll: () => Promise<boolean>, scrollToChat: () => void) {
+  const [openKey, setOpenKey] = useState(0);
+  const start = async () => {
+    if (isPreview()) { scrollToChat(); return; }
+    if (!(await enroll())) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // the reason is shown at the top
+    setOpenKey(n => n + 1);
+    scrollToChat();
+  };
+  return { openKey, start };
+}
+
+/** Stands where the chat will be until the student has joined the course. */
+function UploadStart({ label, busy, onStart }: { label: string; busy: boolean; onStart: () => void }) {
+  const preview = isPreview();
+  return (
+    <div className="v3t-upload-start">
+      <button type="button" className="btn btn-primary v3t-big" onClick={onStart} disabled={preview || busy}>{busy ? <RefreshCw size={18} className="v2s-spin" /> : <Upload size={18} />} {label}</button>
+      <p className="v3t-soft">{preview ? 'You are only viewing this page, so the button is switched off for you. Students press it to upload their work.' : 'You can choose one PDF or your photos.'}</p>
+    </div>
+  );
+}
 
 /* ============================== page ============================== */
 
@@ -268,6 +294,7 @@ function StepView({ data, flat, item, onGo, onBackToCourse }: { data: TaskData; 
   const practiceSlot = priorSteps.length ? [{ id: priorSteps[0].id, code: '1', title: 'All your practice sheets of this level — as one PDF' }] : [];
 
   const scrollToChat = () => document.getElementById('v3t-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const uploading = useUpload(enroll, scrollToChat);
   const openZoom = (file: StepFile, url: string, label: string) => setZoom({ url, title: label, file });
   const nextIsSolid = DONE.includes(status) || status === 'waiting';
 
@@ -282,7 +309,7 @@ function StepView({ data, flat, item, onGo, onBackToCourse }: { data: TaskData; 
         <h2 className="v3t-step-title">{title}</h2>
         <p className="v3t-step-kind">{type?.label ?? 'Practice'}{type?.hasMarks ? ' · marked out of 10' : upload ? ' · your teacher replies with comments' : ' · practice at home'}</p>
         <StatusRibbon status={status} markText={markText} provisional={isProvisionalState(state)} type={type} days={days} levelNumber={levelIndex + 1} onChat={scrollToChat} />
-        {unlocked && upload && course.enrolled && ['todo', 'revision'].includes(status) && (
+        {unlocked && upload && ['todo', 'revision'].includes(status) && (
           <button type="button" className="btn btn-primary v3t-big v3t-intro-send" onClick={scrollToChat}><Send size={18} /> {status === 'revision' ? 'Send again' : sendLabel} <ArrowDown size={17} /></button>
         )}
       </section>
@@ -298,7 +325,7 @@ function StepView({ data, flat, item, onGo, onBackToCourse }: { data: TaskData; 
         </section>
       ) : (
         <>
-          {!course.enrolled && (
+          {!course.enrolled && !isPreview() && (
             <section className="v3t-card v3t-start">
               <div><strong>Start this course to begin</strong><p>Then you can download your sheets and send your work to your teacher.</p></div>
               <button type="button" className="btn btn-primary" onClick={() => void enroll()} disabled={enrolling}>{enrolling ? <RefreshCw size={17} className="v2s-spin" /> : <ArrowRight size={17} />} Start</button>
@@ -403,8 +430,8 @@ function StepView({ data, flat, item, onGo, onBackToCourse }: { data: TaskData; 
               </div>
               <div id="v3t-chat" className="v3t-chat">
                 {course.enrolled
-                  ? <ThreadPanel stepId={step.id} mode="student" compact submission={{ required: true, priorSteps: practiceSlot }} onChanged={() => void data.load(true)} />
-                  : <p className="v3t-soft">Start the course above to send your work.</p>}
+                  ? <ThreadPanel stepId={step.id} mode="student" compact openSubmitKey={uploading.openKey} submission={{ required: true, priorSteps: practiceSlot }} onChanged={() => void data.load(true)} />
+                  : <UploadStart label="Upload my work" busy={enrolling} onStart={() => void uploading.start()} />}
               </div>
             </section>
           )}
@@ -502,11 +529,12 @@ function MashqView({ data, flat, chosenId, onGo }: { data: TaskData; flat: FlatS
   const chosen = worksheets.find(w => w.step.id === chosenId) ?? worksheets[0] ?? null;
   const anyNeedsSize = sheetSteps.some(f => sheetsForSize(f.step, size).needsSize);
   const scrollToChat = () => document.getElementById('v3t-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const uploading = useUpload(enroll, scrollToChat);
   const completed = finalStatus === 'passed' || finalStatus === 'replied';
 
   return (
     <article className="v3t-step v3t-mashq">
-      {!course.enrolled && (
+      {!course.enrolled && !isPreview() && (
         <section className="v3t-card v3t-start">
           <div><strong>Start these worksheets</strong><p>Tap Start, choose your mistar size and download the sheets one by one.</p></div>
           <button type="button" className="btn btn-primary" onClick={() => void enroll()} disabled={enrolling}>{enrolling ? <RefreshCw size={17} className="v2s-spin" /> : <ArrowRight size={17} />} Start</button>
@@ -595,8 +623,9 @@ function MashqView({ data, flat, chosenId, onGo }: { data: TaskData; flat: FlatS
             </>
           )}
         </div>
+        {finalStep && !course.enrolled && <UploadStart label="Upload my sheets" busy={enrolling} onStart={() => void uploading.start()} />}
         {finalStep && course.enrolled && ['todo', 'revision'].includes(finalStatus) && (
-          <button type="button" className="btn btn-primary v3t-big" onClick={scrollToChat}><Send size={18} /> {finalStatus === 'revision' ? 'Send again' : 'Send for assessment'} <ArrowDown size={17} /></button>
+          <button type="button" className="btn btn-primary v3t-big" onClick={() => void uploading.start()}><Upload size={18} /> {finalStatus === 'revision' ? 'Upload my sheets again' : 'Upload my sheets'}</button>
         )}
       </section>
 
@@ -608,8 +637,8 @@ function MashqView({ data, flat, chosenId, onGo }: { data: TaskData; flat: FlatS
           </div>
           <div id="v3t-chat" className="v3t-chat">
             {course.enrolled
-              ? <ThreadPanel stepId={finalStep.step.id} mode="student" compact submission={{ required: true, priorSteps: [] }} onChanged={() => void data.load(true)} />
-              : <p className="v3t-soft">Start above to send your sheets.</p>}
+              ? <ThreadPanel stepId={finalStep.step.id} mode="student" compact openSubmitKey={uploading.openKey} submission={{ required: true, priorSteps: [] }} onChanged={() => void data.load(true)} />
+              : <p className="v3t-soft">The chat with your teacher opens here once your course is started.</p>}
           </div>
         </section>
       ) : (

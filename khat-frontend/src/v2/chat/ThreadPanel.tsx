@@ -29,6 +29,8 @@ export type ThreadPanelProps = {
   hideReviewBar?: boolean;
   /** Change this number to make the panel reload (e.g. after the parent sent a mark). */
   refreshKey?: number;
+  /** Student: change this number to open the upload window (the big upload button elsewhere on the page). */
+  openSubmitKey?: number;
 };
 type Props = ThreadPanelProps;
 
@@ -54,7 +56,7 @@ function statusChip(s: Submission | null, staff: boolean): { tone: string; text:
   }
 }
 
-export function ThreadPanel({ stepId, studentId, mode, compact = false, submission, onChanged, hideReviewBar = false, refreshKey = 0 }: Props) {
+export function ThreadPanel({ stepId, studentId, mode, compact = false, submission, onChanged, hideReviewBar = false, refreshKey = 0, openSubmitKey = 0 }: Props) {
   const me = getSessionUser();
   const staffView = mode === 'staff';
   const [data, setData] = useState<ThreadResponse | null>(null);
@@ -120,6 +122,15 @@ export function ThreadPanel({ stepId, studentId, mode, compact = false, submissi
   const submissions = useMemo(() => [...(data?.submissions ?? [])].sort((a, b) => a.attemptNo - b.attemptNo || a.createdAt.localeCompare(b.createdAt)), [data]);
   const latest = submissions[submissions.length - 1] ?? null;
   const openSub = latest && OPEN.includes(latest.status) ? latest : null;
+
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (!openSubmitKey || !ready || openSub) return;
+    if (policies.maxAttempts > 0 && submissions.length >= policies.maxAttempts) return; // the chat explains that no attempts are left
+    setSubmitInit(null);
+    setSubmitOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSubmitKey, ready]);
 
   const scrollToBottom = (smooth = false) => {
     const el = feedRef.current;
