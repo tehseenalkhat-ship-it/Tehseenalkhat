@@ -20,7 +20,7 @@
 .v2-btn-danger{background:var(--danger)!important;border-color:var(--danger)!important}
 .v2-link{display:inline-flex;align-items:center;gap:5px;color:var(--gold);font-weight:700;font-size:12px;padding:4px 0;min-height:32px}
 .v2-link:hover{text-decoration:underline}
-.v2-danger-link{color:var(--danger)}
+.v2-danger-link,.v2-step-bin{color:var(--danger)}
 .v2-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;color:var(--muted);flex:none}
 .v2-icon-btn:hover:not(:disabled){background:var(--v2-soft);color:var(--ink)}
 .v2-icon-btn:disabled{opacity:.35;cursor:not-allowed}
@@ -284,7 +284,7 @@
 
 /* steps grid */
 .v2-steps{border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.v2-step-head,.v2-step-line{display:grid;grid-template-columns:32px 26px 46px minmax(0,1fr) 150px 62px 150px 150px 38px 38px;gap:8px;align-items:center}
+.v2-step-head,.v2-step-line{display:grid;grid-template-columns:32px 26px 46px minmax(0,1fr) 150px 62px 150px 150px 38px 38px 38px;gap:8px;align-items:center}
 .v2-step-head{padding:8px 8px;background:var(--v2-soft);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
 .v2-step{border-bottom:1px solid var(--line);background:var(--card);transition:background .15s}
 .v2-steps > div:last-child .v2-step{border-bottom:0}
@@ -576,9 +576,9 @@
 /* ---------- tablet ---------- */
 @media (max-width:1100px){
   .v2-step-head{display:none}
-  .v2-step-line{grid-template-columns:32px 26px 42px 1fr 38px 38px;grid-template-areas:"check handle code task eye chev" ". . . type type type" ". . . marks marks marks" ". . . badge badge badge" ". . . files files files";row-gap:4px;padding:8px}
+  .v2-step-line{grid-template-columns:32px 26px 42px 1fr 38px 38px 38px;grid-template-areas:"check handle code task eye bin chev" ". . . type type type type" ". . . marks marks marks marks" ". . . badge badge badge badge" ". . . files files files files";row-gap:4px;padding:8px}
   .v2-step-check{grid-area:check}.v2-step-line>.v2-handle,.v2-step-line>span:nth-child(2){grid-area:handle}.v2-step-code{grid-area:code}.v2-step-task{grid-area:task}
-  .v2-step-type{grid-area:type}.v2-step-line>.v2-eye{grid-area:eye}.v2-chev{grid-area:chev}.v2-step-files{grid-area:files}
+  .v2-step-type{grid-area:type}.v2-step-line>.v2-eye{grid-area:eye}.v2-step-bin{grid-area:bin}.v2-chev{grid-area:chev}.v2-step-files{grid-area:files}
   .v2-step-marks{grid-area:marks;display:flex;align-items:center}.v2-step-badge{grid-area:badge;display:flex;align-items:center}
   .v2-step-marks:not(:has(input)),.v2-step-badge:not(:has(input)){display:none}
   .v2-step-marks::before{content:'Marks out of';font-size:11px;color:var(--muted);min-width:84px}
@@ -626,7 +626,7 @@
   .v2-level-code{min-width:48px;height:36px;font-size:12px}
   .v2-level-body{padding:4px 12px 14px}
   .v2-level-fields{grid-template-columns:1fr}
-  .v2-step-line{grid-template-columns:30px 22px 34px 1fr 36px 36px;column-gap:4px}
+  .v2-step-line{grid-template-columns:30px 22px 34px 1fr 36px 36px 36px;column-gap:4px}
   .v2-step-line .v2-handle{width:22px}
   .v2-grid-2{grid-template-columns:1fr}
   .v2-ingest-row{grid-template-columns:28px 1fr;padding:9px 12px}

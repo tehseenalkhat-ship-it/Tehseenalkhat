@@ -139,6 +139,7 @@ export function StepRow({
           title={hidden ? 'Hidden from students — tap to show' : 'Visible to students — tap to hide'}
           onClick={() => onPatch({ status: hidden ? 'published' : 'hidden' })}
         >{hidden ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+        {canEdit ? <button type="button" className="v2-icon-btn v2-step-bin" aria-label={`Remove ${step.code}`} title="Remove this step" onClick={onDelete}><Trash2 size={16} /></button> : <span className="v2-step-bin" />}
         <button type="button" className={`v2-icon-btn v2-chev${open ? ' open' : ''}`} aria-expanded={open} aria-label={`More for ${step.code}`} onClick={() => setOpen(o => !o)}><ChevronDown size={17} /></button>
       </div>
 

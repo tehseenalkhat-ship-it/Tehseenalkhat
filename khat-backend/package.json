@@ -18,6 +18,7 @@
     "bundle": "esbuild src/server.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/server.cjs --log-level=warning && node -e \"require('fs').cpSync('scripts/migrations','dist/migrations',{recursive:true})\"",
     "test:migrations": "tsx scripts/test-startup-migrations.ts",
     "test:reports": "tsx scripts/test-reports.ts",
+    "test:remove-course": "tsx scripts/test-remove-course.ts",
     "test:account": "tsx scripts/test-account-details.ts",
     "migrate:v2": "tsx scripts/apply-v2-migration.ts",
     "migrate:v3": "tsx scripts/apply-v2-migration.ts 2026-11-14-v3-shared.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-builder.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-teacher.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-chat.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-admin-comms.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-content.sql && tsx scripts/apply-v2-migration.ts 2026-11-14-v3-student-task.sql && tsx scripts/apply-v2-migration.ts 2026-11-15-v3-fixer-b.sql"

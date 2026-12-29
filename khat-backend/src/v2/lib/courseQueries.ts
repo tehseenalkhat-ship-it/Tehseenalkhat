@@ -394,6 +394,44 @@ export async function levelHasActivity(levelId: string, db: Db = pool): Promise<
   return stepsHaveActivity(steps.map(s => s.id), db);
 }
 
+/** Level and step ids are read first: tables made at different times have different collations, so they can't be joined in one query. */
+async function courseParts(courseId: string, db: Db) {
+  const { rows: levels } = await db.query(`SELECT id FROM levels WHERE course_id = $1`, [courseId]);
+  const { rows: steps } = await db.query(`SELECT id FROM level_steps WHERE course_id = $1`, [courseId]);
+  return { course_id: [courseId], level_id: levels.map(r => r.id as string), step_id: steps.map(r => r.id as string) };
+}
+
+/**
+ * Deletes a course with everything the admin built in it, or only hides it when anybody has work, messages,
+ * badges or certificates in it (just having joined does not count). Call inside withTx.
+ * Uploaded files stay on the disk (as when a step is deleted): a copied course can share them.
+ */
+export async function removeCourse(client: Db, courseId: string): Promise<'deleted' | 'hidden'> {
+  const parts = await courseParts(courseId, client);
+  type Where = [table: string, column: keyof typeof parts];
+  const run = async (sql: string, [table, col]: Where, tail = '') =>
+    parts[col].length ? (await client.query(`${sql} FROM ${table} WHERE ${col} IN (${inList(parts[col].length)})${tail}`, parts[col])).rows : [];
+
+  const work: Where[] = [
+    ['step_submissions', 'course_id'], ['thread_messages', 'course_id'], ['step_progress', 'step_id'], ['course_chat_messages', 'course_id'],
+    ['student_badges', 'course_id'], ['student_badges', 'level_id'], ['certificates', 'course_id'], ['certificates', 'level_id'],
+    ['entries', 'level_id'], ['level_submissions', 'level_id'],
+  ];
+  for (const where of work) {
+    if ((await run('SELECT 1 AS found', where, ' LIMIT 1')).length) {
+      await client.query(`UPDATE courses SET status = 'hidden', updated_at = CURRENT_TIMESTAMP(6) WHERE id = $1`, [courseId]);
+      return 'hidden';
+    }
+  }
+  const built: Where[] = [
+    ['attempt_grants', 'step_id'], ['certificate_templates', 'course_id'], ['certificate_templates', 'level_id'], ['step_files', 'course_id'],
+    ['level_steps', 'course_id'], ['levels', 'course_id'], ['course_branches', 'course_id'], ['course_chat_read_state', 'course_id'], ['enrollments', 'course_id'],
+  ];
+  for (const where of built) await run('DELETE', where);
+  await client.query(`DELETE FROM courses WHERE id = $1`, [courseId]);
+  return 'deleted';
+}
+
 // ---------------------------------------------------------------- ordering
 /** Rewrites levels.order_index to 0..n-1 in the given order (two passes: the (course_id, order_index) key is unique). */
 export async function resequenceLevels(client: Db, courseId: string, orderedIds: string[]): Promise<void> {

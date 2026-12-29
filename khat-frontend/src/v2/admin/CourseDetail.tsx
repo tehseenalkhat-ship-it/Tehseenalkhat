@@ -189,12 +189,23 @@ export function CourseDetailView({
   const askDeleteLevel = (level: Level) => setConfirm({
     title: `Remove ${level.code}?`, label: 'Remove level',
     text: `${level.code}${level.description ? ` (${level.description})` : ''} and its ${plural(level.steps.length, 'step')} will be removed. If any student has already worked on it, it is hidden instead, so nothing of theirs is lost.`,
-    run: async () => { try { await apiFetch(`/v2/levels/${level.id}`, { method: 'DELETE' }); await load(true); toast(`${level.code} removed.`); } catch (err) { toast(errorText(err), { tone: 'error' }); } },
+    run: async () => { try { const r = await apiFetch<{ message: string }>(`/v2/levels/${level.id}`, { method: 'DELETE' }); await load(true); onChanged(); toast(r.message); } catch (err) { toast(errorText(err), { tone: 'error' }); } },
+  });
+  const askDeleteCourse = () => setConfirm({
+    title: `Remove ${course.code ?? course.title}?`, label: 'Remove course',
+    text: `“${course.title}” with its ${plural(course.levels.length, 'level')}, ${plural(allSteps.length, 'step')} and ${plural(totalFiles, 'file')} will be deleted. This cannot be undone.${course.counts.students ? ` ${plural(course.counts.students, 'student')} joined this course.` : ''} If any student has already worked in it, it is hidden instead, so nothing of theirs is lost.`,
+    run: async () => {
+      try {
+        const r = await apiFetch<{ deleted: boolean; message: string }>(`/v2/courses/${course.id}`, { method: 'DELETE' });
+        toast(r.message);
+        if (r.deleted) onBack(); else { await load(true); onChanged(); }
+      } catch (err) { toast(errorText(err), { tone: 'error' }); }
+    },
   });
   const askDeleteStep = (level: Level, step: Step) => setConfirm({
     title: `Remove ${level.code} · ${step.code}?`, label: 'Remove step',
     text: `“${step.title || step.code}” and its files will be removed. If any student has already worked on it, it is hidden instead.`,
-    run: async () => { try { await apiFetch(`/v2/steps/${step.id}`, { method: 'DELETE' }); await load(true); toast(`${step.code} removed.`); } catch (err) { toast(errorText(err), { tone: 'error' }); } },
+    run: async () => { try { const r = await apiFetch<{ message: string }>(`/v2/steps/${step.id}`, { method: 'DELETE' }); await load(true); onChanged(); toast(r.message); } catch (err) { toast(errorText(err), { tone: 'error' }); } },
   });
 
   const bulk = async (patch: StepPatch, text: string) => {
@@ -272,6 +283,7 @@ export function CourseDetailView({
           <div className="v2-hero-actions">
             <button type="button" className="btn btn-outline v2-btn-sm" onClick={viewAsStudent}><Eye size={14} /> View as student</button>
             {canEdit && <button type="button" className="btn btn-outline v2-btn-sm" onClick={() => setShowCopy(true)}><Copy size={14} /> Copy course</button>}
+            {canEdit && <button type="button" className="btn btn-outline v2-btn-sm v2-danger-link" onClick={askDeleteCourse}><Trash2 size={14} /> Remove course</button>}
           </div>
         </div>
       </section>
@@ -543,7 +555,7 @@ function LevelCard(props: {
               <div className="v2-step-head" role="row">
                 <label className="v2-check"><input type="checkbox" disabled={!canEdit} checked={allSelected} aria-label={`Select all steps of ${level.code}`} onChange={e => setSelected(s => { const n = new Set(s); level.steps.forEach(st => (e.target.checked ? n.add(st.id) : n.delete(st.id))); return n; })} /></label>
                 <span />
-                <span>Step</span><span>Task</span><span>Type</span><span>Marks</span><span>Badge</span><span>Files</span><span>Show</span><span />
+                <span>Step</span><span>Task</span><span>Type</span><span>Marks</span><span>Badge</span><span>Files</span><span>Show</span><span /><span />
               </div>
               {level.steps.map(step => (
                 <div key={step.id} id={`step-${step.id}`} className={props.focusStep === step.id ? 'v2-focus-flash' : ''}>

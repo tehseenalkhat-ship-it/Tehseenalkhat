@@ -7,7 +7,7 @@ import { logAudit } from '../lib/audit.js';
 import { computeHealth, nextCode } from '../lib/courseLogic.js';
 import {
   courseIdForLevel, courseIdForStep, inList, levelHasActivity, loadCourseDetail, loadCourseSummaries, loadCourseTypes,
-  loadLogicSets, loadStepTypes, parseJson, resequenceLevels, resequenceSteps, resolveKhatTypeId, staffCanReadCourse,
+  loadLogicSets, loadStepTypes, parseJson, removeCourse, resequenceLevels, resequenceSteps, resolveKhatTypeId, staffCanReadCourse,
   stepsHaveActivity, toStringArray, withTx, iso, type Db,
 } from '../lib/courseQueries.js';
 import { readManifestSheet, stepTypeFromText } from '../lib/csv.js';
@@ -339,6 +339,24 @@ export async function coursesV2Routes(app: FastifyInstance): Promise<void> {
     }
     return result;
   }
+
+  app.delete<{ Params: { id: string } }>('/courses/:id', master, async (request, reply) => {
+    const actor = await getActor(request);
+    try {
+      const { course, result } = await withTx(async client => {
+        const { rows } = await client.query(`SELECT id, code, title, status FROM courses WHERE id = $1 FOR UPDATE`, [request.params.id]);
+        if (!rows[0]) throw new HttpError(404, 'Course not found.');
+        return { course: rows[0], result: await removeCourse(client, rows[0].id) };
+      });
+      const name = course.code ?? course.title;
+      if (result === 'hidden') {
+        await logAudit({ actorId: actor.id, action: 'course.update', entityType: 'course', entityId: course.id, summary: `${name} hidden instead of deleted (students have work in it)`, before: { status: course.status }, after: { status: 'hidden' } });
+        return { deleted: false, hidden: true, message: `${name} has student work, so it was hidden instead of deleted. Their work is kept, and you can show it again any time.` };
+      }
+      await logAudit({ actorId: actor.id, action: 'course.delete', entityType: 'course', entityId: course.id, summary: `${name} (${course.title}) deleted (it had no student work)`, before: { code: course.code, title: course.title } });
+      return { deleted: true, hidden: false, message: `${name} was deleted.` };
+    } catch (error) { return sendError(reply, request, error); }
+  });
 
   app.put<{ Params: { id: string }; Body: { branchIds?: unknown } }>('/courses/:id/branches', master, async (request, reply) => {
     const actor = await getActor(request);
