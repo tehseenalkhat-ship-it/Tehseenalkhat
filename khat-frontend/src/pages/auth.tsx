@@ -6,7 +6,7 @@ import { EditableRow, PhoneField, countryForBranch, type UserDetails } from '@/c
 import { THEME_OPTIONS, type ThemeName } from '@/theme';
 import type { Role } from '@/data/types';
 import jameaPhoto from '@/public/jamea-photo.jpg';
-import { apiFetch, saveSession, clearSession, getSessionUser, ApiError, getViewUrl, uploadFile, broadcastProfilePhotoUpdated } from '@/api';
+import { apiFetch, getToken, saveSession, clearSession, getSessionUser, ApiError, getViewUrl, uploadFile, broadcastProfilePhotoUpdated } from '@/api';
 
 const roleCards: { role: Role; label: string; desc: string; icon: string }[] = [
   { role: 'student', label: 'Student', desc: 'Learn calligraphy across three scripts, submit practice, and receive feedback.', icon: '✦' },
@@ -382,7 +382,7 @@ export function SettingsPage({ role, theme, onThemeChange }: { role: Role; theme
         : editing === 'phone' ? { phone: draft } : { itsNumber: draft };
       const updated = await apiFetch<UserDetails>('/auth/me', { method: 'PATCH', body });
       const session = getSessionUser();
-      const token = localStorage.getItem('khat_token');
+      const token = getToken();
       if (session && token) saveSession(token, { ...session, name: updated.name, email: updated.email });
       if (editing === 'its' && updated.itsNumber !== details?.itsNumber) setDetailNotice(`From now on, sign in with ITS ${updated.itsNumber}.`);
       setDetails(updated);

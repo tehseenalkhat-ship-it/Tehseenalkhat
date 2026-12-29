@@ -1,5 +1,8 @@
 import type { Role } from './data/types';
 import { compressForUpload } from './compress';
+import { clearSession, getRawUser, getToken, signedOutElsewhere, storeSession } from './session';
+
+export { clearSession, getToken };
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -24,8 +27,6 @@ export type UserNotification = {
   created_at: string;
 };
 
-const TOKEN_KEY = 'khat_token';
-const USER_KEY = 'khat_user';
 export const PROFILE_PHOTO_UPDATED_EVENT = 'khat:profile-photo-updated';
 export const NOTIFICATIONS_CHANGED_EVENT = 'khat:notifications-changed';
 export const NOTIFICATION_RECEIVED_EVENT = 'khat:notification-received';
@@ -42,12 +43,8 @@ export function broadcastProfilePhotoUpdated(photoUrl: string): void {
   window.dispatchEvent(new CustomEvent(PROFILE_PHOTO_UPDATED_EVENT, { detail: { photoUrl } }));
 }
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
 export function getSessionUser(): SessionUser | null {
-  const raw = localStorage.getItem(USER_KEY);
+  const raw = getRawUser();
   if (!raw) return null;
   try {
     return JSON.parse(raw) as SessionUser;
@@ -57,14 +54,14 @@ export function getSessionUser(): SessionUser | null {
 }
 
 export function saveSession(token: string, user: SessionUser): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  storeSession(token, JSON.stringify(user));
 }
 
-export function clearSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+function toSignIn(): void {
+  window.location.hash = 'landing';
+  window.location.reload();
 }
+window.addEventListener('storage', event => { if (signedOutElsewhere(event.key, event.newValue)) toSignIn(); });
 
 export class ApiError extends Error {
   status: number;
@@ -148,8 +145,7 @@ export async function apiFetch<T = unknown>(
       const message = (data as { error?: string }).error;
       if (response.status === 401 && headers['Authorization'] && (message === 'Unauthorized' || message === 'Please sign in again.')) {
         clearSession();
-        window.location.hash = 'landing';
-        window.location.reload();
+        toSignIn();
       }
       throw new ApiError(response.status, (data as { error?: string }).error ?? 'Something went wrong');
     }
@@ -162,18 +158,21 @@ export async function apiFetch<T = unknown>(
 // ---- Presigned upload helper — used by every file-upload surface ----
 export async function uploadFile(
   prefix: string,
-  original: File
+  original: File,
+  silent = false // true: no full-screen cover (chats show their own progress)
 ): Promise<{ storageKey: string; originalFilename: string }> {
+  const track: typeof trackApiRequest = silent ? run => run() : trackApiRequest;
   // Images are shrunk to under 1 MB and videos re-encoded to 720p before anything is sent.
-  const file = await trackApiRequest(() => compressForUpload(original));
+  const file = await track(() => compressForUpload(original));
   const contentType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
   const { storageKey, uploadUrl } = await apiFetch<{ storageKey: string; uploadUrl: string }>('/uploads/presign', {
     method: 'POST',
     body: { prefix, filename: file.name, contentType },
+    silent,
   });
 
   try {
-    const putResponse = await trackApiRequest(() => fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file }));
+    const putResponse = await track(() => fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file }));
     if (putResponse.ok) return { storageKey, originalFilename: file.name };
     if (prefix !== 'entries') throw new Error('Upload to storage failed');
   } catch (error) {
@@ -181,7 +180,7 @@ export async function uploadFile(
   }
 
   const token = getToken();
-  const proxyResponse = await trackApiRequest(() => fetch(`${API_BASE_URL}/uploads/proxy`, {
+  const proxyResponse = await track(() => fetch(`${API_BASE_URL}/uploads/proxy`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/octet-stream',
@@ -198,8 +197,9 @@ export async function uploadFile(
   return { storageKey: result.storageKey, originalFilename: result.originalFilename ?? file.name };
 }
 
+// Pictures, previews and players load in the background: they must never cover the whole page.
 export async function getViewUrl(storageKey: string): Promise<string> {
-  const { url } = await apiFetch<{ url: string }>(`/uploads/view?key=${encodeURIComponent(storageKey)}`);
+  const { url } = await apiFetch<{ url: string }>(`/uploads/view?key=${encodeURIComponent(storageKey)}`, { silent: true });
   return url;
 }
 
@@ -210,15 +210,13 @@ export async function getDownloadUrl(storageKey: string, filename: string): Prom
 }
 
 export async function getFileObjectUrl(storageKey: string): Promise<string> {
-  return trackApiRequest(async () => {
-    const token = getToken();
-    const response = await fetch(`${API_BASE_URL}/uploads/file?key=${encodeURIComponent(storageKey)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new ApiError(response.status, (data as { error?: string }).error ?? 'Could not load the image file.');
-    }
-    return URL.createObjectURL(await response.blob());
+  const token = getToken();
+  const response = await fetch(`${API_BASE_URL}/uploads/file?key=${encodeURIComponent(storageKey)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, (data as { error?: string }).error ?? 'Could not load the image file.');
+  }
+  return URL.createObjectURL(await response.blob());
 }

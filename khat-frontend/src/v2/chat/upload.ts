@@ -25,10 +25,10 @@ export async function prepareForUpload(file: File): Promise<File> {
   }
 }
 
-export async function uploadAttachment(prefix: string, file: File, forStepId?: string | null): Promise<Attachment> {
+export async function uploadAttachment(prefix: string, file: File, forStepId?: string | null, silent = false): Promise<Attachment> {
   const ready = await prepareForUpload(file);
   const contentType = ready.type || (/\.pdf$/i.test(ready.name) ? 'application/pdf' : 'application/octet-stream');
-  const up = await uploadFile(prefix, ready);
+  const up = await uploadFile(prefix, ready, silent);
   return { storageKey: up.storageKey, originalFilename: up.originalFilename || ready.name, contentType, ...(forStepId !== undefined ? { forStepId } : {}) };
 }
 

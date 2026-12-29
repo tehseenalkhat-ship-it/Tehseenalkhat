@@ -59,6 +59,7 @@ export function AssistantChat({ user }: { user: SessionUser }) {
       const result = await apiFetch<{ answer: string }>('/assistant/chat', {
         method: 'POST',
         body: { messages: nextMessages.slice(-12) },
+        silent: true,
       });
       setMessages(current => [...current, { role: 'assistant', content: result.answer }]);
     } catch (err) {

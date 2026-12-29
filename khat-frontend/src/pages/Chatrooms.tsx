@@ -52,7 +52,7 @@ function DirectTeacherChat({ contact, teacherId, studentView, onRead, onBack }: 
     setSending(true); setError(null);
     try {
       const url = studentView ? `/chat/direct/teachers/${teacherId}/messages` : `/chat/direct/students/${contact.id}/teachers/${teacherId}/messages`;
-      await apiFetch(url, { method: 'POST', body: { type: 'text', content } });
+      await apiFetch(url, { method: 'POST', body: { type: 'text', content }, silent: true });
       setDraft(''); await load();
     } catch (err) { setError(err instanceof ApiError ? err.message : 'Message could not be sent.'); }
     finally { setSending(false); }

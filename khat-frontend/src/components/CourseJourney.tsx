@@ -151,7 +151,7 @@ function EntryChat({ studentId, courseId, items, threadKey = 'course' }: { stude
     setSending(true);
     setError(null);
     try {
-      await apiFetch(`/chat/students/${studentId}/courses/${courseId}/messages`, { method: 'POST', body: { type: 'text', content, ...(threadKey === 'course' ? {} : { threadKey }) } });
+      await apiFetch(`/chat/students/${studentId}/courses/${courseId}/messages`, { method: 'POST', body: { type: 'text', content, ...(threadKey === 'course' ? {} : { threadKey }) }, silent: true });
       setDraft('');
       await loadMessages();
       draftRef.current?.focus();
@@ -296,7 +296,7 @@ export function CourseJourney({ courseId, anchorEntryId, levelId, compact = fals
     setError(null);
     try {
       const route = anchorEntryId ? `/journeys/entries/${anchorEntryId}` : `/journeys/courses/${courseId}`;
-      const journey = await apiFetch<JourneyData>(route);
+      const journey = await apiFetch<JourneyData>(route, { silent: refresh });
       setData(journey);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load this course journey.');

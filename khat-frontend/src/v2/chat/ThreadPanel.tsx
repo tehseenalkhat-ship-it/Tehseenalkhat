@@ -86,7 +86,7 @@ export function ThreadPanel({ stepId, studentId, mode, compact = false, submissi
   const load = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
     try {
-      const res = await apiFetch<ThreadResponse>(`/v2/threads/${stepId}${query}`, { silent: !initial });
+      const res = await apiFetch<ThreadResponse>(`/v2/threads/${stepId}${query}`, { silent: true });
       if (firstUnreadRef.current === undefined) {
         const firstUnread = !staffView ? res.messages.find(m => m.senderRole !== 'student' && !m.readByStudent) : undefined;
         firstUnreadRef.current = firstUnread?.id ?? null;
@@ -169,22 +169,22 @@ export function ThreadPanel({ stepId, studentId, mode, compact = false, submissi
   };
   const sendText = (t: string) => {
     const p: PendingMessage = { tempId: uid(), kind: 'text', body: t, status: 'sending', createdAt: new Date().toISOString() };
-    runPending(p, async () => { await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'text', body: t } }); });
+    runPending(p, async () => { await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'text', body: t }, silent: true }); });
   };
   const sendFiles = (files: File[], caption: string) => {
     const p: PendingMessage = { tempId: uid(), kind: 'files', body: caption || null, files, status: 'sending', createdAt: new Date().toISOString() };
     let uploaded: Attachment[] | null = null;
     runPending(p, async () => {
-      if (!uploaded) uploaded = await Promise.all(files.map(f => uploadAttachment('threads', f)));
-      await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'files', body: caption || undefined, attachments: uploaded } });
+      if (!uploaded) uploaded = await Promise.all(files.map(f => uploadAttachment('threads', f, undefined, true)));
+      await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'files', body: caption || undefined, attachments: uploaded }, silent: true });
     });
   };
   const sendVoice = (clip: VoiceClip) => {
     const p: PendingMessage = { tempId: uid(), kind: 'voice', body: null, voiceUrl: clip.url, durationSec: clip.durationSec, waveform: clip.waveform, status: 'sending', createdAt: new Date().toISOString() };
     let att: Attachment | null = null;
     runPending(p, async () => {
-      if (!att) { const up = await uploadFile('voice', clip.file); att = { storageKey: up.storageKey, originalFilename: clip.file.name, contentType: clip.file.type || 'audio/webm' }; }
-      await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'voice', attachments: [att], meta: { durationSec: clip.durationSec, waveform: clip.waveform } } });
+      if (!att) { const up = await uploadFile('voice', clip.file, true); att = { storageKey: up.storageKey, originalFilename: clip.file.name, contentType: clip.file.type || 'audio/webm' }; }
+      await apiFetch<ThreadMessage>(`/v2/threads/${stepId}/messages`, { method: 'POST', body: { ...bodyBase, kind: 'voice', attachments: [att], meta: { durationSec: clip.durationSec, waveform: clip.waveform } }, silent: true });
     });
   };
   const sendMeet = async () => {

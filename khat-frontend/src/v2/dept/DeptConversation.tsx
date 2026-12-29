@@ -39,7 +39,7 @@ export function DeptConversation({ studentId, mode, onBack, onChanged }: { stude
 
   const load = useCallback(async (initial = false) => {
     try {
-      const res = await apiFetch<DeptMessagesResponse>(path, { silent: !initial });
+      const res = await apiFetch<DeptMessagesResponse>(path, { silent: true });
       setData(res);
       setError(null);
       if (initial) onChanged?.();
@@ -66,7 +66,7 @@ export function DeptConversation({ studentId, mode, onBack, onChanged }: { stude
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, pending.length]);
 
-  const post = (body: Record<string, unknown>) => apiFetch<DeptMessage>(path, { method: 'POST', body });
+  const post = (body: Record<string, unknown>) => apiFetch<DeptMessage>(path, { method: 'POST', body, silent: true });
   const runPending = (p: PendingMessage, job: () => Promise<void>) => {
     const attempt = async () => {
       setPending(prev => prev.map(x => (x.tempId === p.tempId ? { ...x, status: 'sending', error: undefined } : x)));
@@ -81,14 +81,14 @@ export function DeptConversation({ studentId, mode, onBack, onChanged }: { stude
   const sendFiles = (files: File[], caption: string) => {
     let uploaded: Attachment[] | null = null;
     runPending({ tempId: uid(), kind: 'files', body: caption || null, files, status: 'sending', createdAt: new Date().toISOString() }, async () => {
-      if (!uploaded) uploaded = await Promise.all(files.map(f => uploadAttachment('threads', f)));
+      if (!uploaded) uploaded = await Promise.all(files.map(f => uploadAttachment('threads', f, undefined, true)));
       await post({ kind: 'files', body: caption || undefined, attachments: uploaded });
     });
   };
   const sendVoice = (clip: VoiceClip) => {
     let att: Attachment | null = null;
     runPending({ tempId: uid(), kind: 'voice', body: null, voiceUrl: clip.url, durationSec: clip.durationSec, waveform: clip.waveform, status: 'sending', createdAt: new Date().toISOString() }, async () => {
-      if (!att) { const up = await uploadFile('voice', clip.file); att = { storageKey: up.storageKey, originalFilename: clip.file.name, contentType: clip.file.type || 'audio/webm' }; }
+      if (!att) { const up = await uploadFile('voice', clip.file, true); att = { storageKey: up.storageKey, originalFilename: clip.file.name, contentType: clip.file.type || 'audio/webm' }; }
       await post({ kind: 'voice', attachments: [att], meta: { durationSec: clip.durationSec, waveform: clip.waveform } });
     });
   };

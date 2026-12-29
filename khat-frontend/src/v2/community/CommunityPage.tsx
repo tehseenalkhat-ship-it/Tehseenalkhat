@@ -244,10 +244,10 @@ function GroupChat({ group, isStaff, onBack, onChanged, onArchived }: { group: S
     try {
       const attachments: Attachment[] = [];
       for (const file of files) {
-        const up = await uploadFile('groups', file);
+        const up = await uploadFile('groups', file, true);
         attachments.push({ storageKey: up.storageKey, originalFilename: up.originalFilename, contentType: file.type || 'application/octet-stream' });
       }
-      const msg = await apiFetch<GroupMessage>(`/v2/groups/${group.id}/messages`, { method: 'POST', body: { body: text.trim() || null, attachments } });
+      const msg = await apiFetch<GroupMessage>(`/v2/groups/${group.id}/messages`, { method: 'POST', body: { body: text.trim() || null, attachments }, silent: true });
       setMessages(current => [...(current ?? []).filter(m => m.id !== msg.id), msg]);
       latest.current = msg.createdAt;
       setText('');

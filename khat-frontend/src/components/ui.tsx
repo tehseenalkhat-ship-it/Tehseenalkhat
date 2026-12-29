@@ -370,7 +370,7 @@ export function Header({
     if (user?.id) {
       const profileType = role === 'student' ? 'students' : role === 'admin' ? 'admin/users/me' : 'teachers';
       const profilePath = role === 'admin' ? `/${profileType}/profile` : `/${profileType}/${user.id}/profile`;
-      apiFetch<{ photoStorageKey?: string | null; photo_storage_key?: string | null }>(profilePath)
+      apiFetch<{ photoStorageKey?: string | null; photo_storage_key?: string | null }>(profilePath, { silent: true })
         .then(async profile => {
           const photoKey = profile.photoStorageKey ?? profile.photo_storage_key;
           if (!photoKey) return;
