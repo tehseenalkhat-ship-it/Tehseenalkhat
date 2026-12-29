@@ -8,9 +8,11 @@ const isPdfFile = (file: StepFile) => (file.contentType ?? '').includes('pdf') |
 /**
  * Thumbnail of a worksheet / reference (image, or the first page of a PDF).
  * Loads only when it scrolls near the screen. Tap → onOpen(url) for the zoom viewer.
+ * With onPick it is a small gallery picture instead: tap chooses it (works even before the picture has loaded).
  */
-export function SheetPreview({ file, alt, onOpen, tall = false }: { file: StepFile; alt: string; onOpen?: (url: string) => void; tall?: boolean }) {
+export function SheetPreview({ file, alt, onOpen, onPick, current, tall = false }: { file: StepFile; alt: string; onOpen?: (url: string) => void; onPick?: () => void; current?: boolean; tall?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const small = Boolean(onPick);
   const [inView, setInView] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -32,7 +34,7 @@ export function SheetPreview({ file, alt, onOpen, tall = false }: { file: StepFi
         if (isPdfFile(file)) {
           const { loadPdf, renderPdfPage } = await import('../../chat/pdf');
           const doc = await loadPdf(await objectUrl(file.storageKey), file.storageKey);
-          const canvas = await renderPdfPage(doc, 1, 1400);
+          const canvas = await renderPdfPage(doc, 1, small ? 480 : 1400);
           if (alive) setUrl(canvas.toDataURL('image/jpeg', 0.86));
         } else {
           const value = await viewUrl(file.storageKey);
@@ -41,16 +43,17 @@ export function SheetPreview({ file, alt, onOpen, tall = false }: { file: StepFi
       } catch { if (alive) setFailed(true); }
     })();
     return () => { alive = false; };
-  }, [inView, file]);
+  }, [inView, file, small]);
 
   return (
     <button
       ref={ref}
       type="button"
       className={`v3t-thumb${tall ? ' is-tall' : ''}${url ? ' is-ready' : ''}`}
-      onClick={() => url && onOpen?.(url)}
-      disabled={!url || !onOpen}
-      aria-label={`Open ${alt} — you can zoom in`}
+      onClick={() => (onPick ? onPick() : url && onOpen?.(url))}
+      disabled={!onPick && (!url || !onOpen)}
+      aria-current={current || undefined}
+      aria-label={onPick ? `Show ${alt}` : `Open ${alt} — you can zoom in`}
     >
       {url
         ? <img src={url} alt={alt} loading="lazy" onError={() => setFailed(true)} />

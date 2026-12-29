@@ -172,7 +172,7 @@ export function V2TaskPage(_props: Props) {
       <TaskHeader course={course} onBack={backToCourse} />
       {data.notice && <div className="v3t-notice" role="alert"><Info size={17} /> <span>{data.notice}</span><button type="button" onClick={() => data.setNotice(null)} aria-label="Dismiss">×</button></div>}
       {mashq
-        ? <MashqView data={data} flat={flat} />
+        ? <MashqView data={data} flat={flat} chosenId={current?.step.id ?? null} onGo={goTo} />
         : current
           ? <StepView key={current.step.id} data={data} flat={flat} item={current} onGo={goTo} onBackToCourse={backToCourse} />
           : <div className="v3t-card v3t-empty"><strong>Nothing to do here yet</strong><p>Your teachers are still preparing this course. Please check again soon.</p></div>}
@@ -485,7 +485,7 @@ function StatusRibbon({ status, markText, provisional = false, type, days, level
 
 /* ============================== Mashq worksheets ============================== */
 
-function MashqView({ data, flat }: { data: TaskData; flat: FlatStep[] }) {
+function MashqView({ data, flat, chosenId, onGo }: { data: TaskData; flat: FlatStep[]; chosenId: string | null; onGo: (id: string) => void }) {
   const { course, typeOf, statusOf, size, sizes, chooseSize, download, downloadingId, setDone, enroll, enrolling, policies } = data as TaskData & { course: StudentCourse };
   const [zoom, setZoom] = useState<Zoom>(null);
   const sheetSteps = flat.filter(f => !isUploadStep(typeOf(f.step)));
@@ -495,6 +495,11 @@ function MashqView({ data, flat }: { data: TaskData; flat: FlatStep[] }) {
   const practiced = sheetSteps.filter(f => course.stepStates[f.step.id]?.done).length;
   const days = replyDays(policies['review.turnaround_days']);
   const printNote = String(course.policies?.['print.instructions'] ?? '');
+  // Like a photo gallery: the chosen worksheet is big on top, all of them are small pictures below.
+  const worksheets = sheetSteps
+    .map((f, i) => ({ step: f.step, number: i + 1, name: f.step.title?.trim() || `Worksheet ${i + 1}`, done: Boolean(course.stepStates[f.step.id]?.done), sheets: sheetsForSize(f.step, size) }))
+    .filter(w => !w.sheets.needsSize);
+  const chosen = worksheets.find(w => w.step.id === chosenId) ?? worksheets[0] ?? null;
   const anyNeedsSize = sheetSteps.some(f => sheetsForSize(f.step, size).needsSize);
   const scrollToChat = () => document.getElementById('v3t-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const completed = finalStatus === 'passed' || finalStatus === 'replied';
@@ -507,6 +512,53 @@ function MashqView({ data, flat }: { data: TaskData; flat: FlatStep[] }) {
           <button type="button" className="btn btn-primary" onClick={() => void enroll()} disabled={enrolling}>{enrolling ? <RefreshCw size={17} className="v2s-spin" /> : <ArrowRight size={17} />} Start</button>
         </section>
       )}
+
+      {sizes.length > 0 && <div className="v3t-size-bar">
+        <SizeChooser sizes={sizes} current={size} onChoose={chooseSize} label="Mistar size" />
+      </div>}
+      {anyNeedsSize && <p className="v3t-soft v3t-center">Choose your mistar size above — then your worksheets appear.</p>}
+
+      {chosen && (
+        <section className={`v3t-ws is-chosen${chosen.done ? ' is-done' : ''}`} aria-label={chosen.name}>
+          <div className="v3t-ws-head">
+            <span className="v3t-num">{chosen.number}</span>
+            <strong>{chosen.name}</strong>
+            {chosen.done && <span className="v3t-tag is-done"><Check size={13} strokeWidth={3} /> Practiced</span>}
+          </div>
+          {chosen.sheets.files.length === 0 ? (
+            <p className="v3t-soft">Not ready{size ? ` in ${sizeLabel(size)}` : ''} yet{chosen.sheets.otherSizes.length ? ` — ready in ${chosen.sheets.otherSizes.map(sizeLabel).join(', ')}` : ''}.</p>
+          ) : chosen.sheets.files.map(file => {
+            const label = `${chosen.name}${chosen.sheets.files.length > 1 && pageLabel(file.page) ? ` · ${pageLabel(file.page)}` : ''}`;
+            return (
+              <div key={file.id} className="v3t-ws-file">
+                <SheetPreview file={file} alt={label} onOpen={url => setZoom({ url, title: label, file })} />
+                <button type="button" className="btn btn-outline v3t-download" onClick={() => void download(file, `${course.title} ${label}`)} disabled={downloadingId === file.id}>
+                  {downloadingId === file.id ? <><RefreshCw size={17} className="v2s-spin" /> Preparing…</> : <><Download size={17} /> Download{file.sizeCode ? ` · ${sizeLabel(file.sizeCode)}` : ''}</>}
+                </button>
+              </div>
+            );
+          })}
+          {course.enrolled && (
+            <button type="button" className={`v3t-check${chosen.done ? ' is-on' : ''}`} onClick={() => void setDone(chosen.step, !chosen.done)} aria-pressed={chosen.done}>
+              <span className="v3t-check-box">{chosen.done && <Check size={14} strokeWidth={3} />}</span> I have practiced this sheet
+            </button>
+          )}
+        </section>
+      )}
+
+      {worksheets.length > 1 && (
+        <ol className="v3t-ws-grid" aria-label="All worksheets">
+          {worksheets.map(w => (
+            <li key={w.step.id} className={`v3t-ws-pick${w === chosen ? ' is-current' : ''}${w.done ? ' is-done' : ''}`}>
+              {w.sheets.files[0]
+                ? <SheetPreview key={w.sheets.files[0].id} file={w.sheets.files[0]} alt={w.name} onPick={() => onGo(w.step.id)} current={w === chosen} />
+                : <button type="button" className="v3t-thumb" onClick={() => onGo(w.step.id)} aria-label={`Show ${w.name}`}><span className="v3t-thumb-empty"><small>Not ready{size ? ` in ${sizeLabel(size)}` : ' yet'}</small></span></button>}
+              <span className="v3t-ws-pick-name">{w.done ? <Check size={14} strokeWidth={3} aria-label="Practiced" /> : <b>{w.number}</b>} {w.name}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {printNote && <p className="v3t-print-note"><Printer size={16} aria-hidden="true" /> {printNote}</p>}
 
       <section className="v3t-card v3t-todo">
         <h2 className="v3t-eyebrow">How it works</h2>
@@ -522,48 +574,6 @@ function MashqView({ data, flat }: { data: TaskData; flat: FlatStep[] }) {
           </div>
         )}
       </section>
-
-      <div className="v3t-size-bar">
-        <SizeChooser sizes={sizes} current={size} onChoose={chooseSize} label="Mistar size" />
-      </div>
-      {anyNeedsSize && <p className="v3t-soft v3t-center">Choose your mistar size above — then your worksheets appear.</p>}
-
-      <ol className="v3t-ws-grid" aria-label="Worksheets">
-        {sheetSteps.map((f, i) => {
-          const sheets = sheetsForSize(f.step, size);
-          const done = Boolean(course.stepStates[f.step.id]?.done);
-          const name = f.step.title?.trim() || `Worksheet ${i + 1}`;
-          if (sheets.needsSize) return null;
-          return (
-            <li key={f.step.id} className={`v3t-ws${done ? ' is-done' : ''}`}>
-              <div className="v3t-ws-head">
-                <span className="v3t-num">{i + 1}</span>
-                <strong>{name}</strong>
-                {done && <span className="v3t-tag is-done"><Check size={13} strokeWidth={3} /> Practiced</span>}
-              </div>
-              {sheets.files.length === 0 ? (
-                <p className="v3t-soft">Not ready in {sizeLabel(size)} yet{sheets.otherSizes.length ? ` — ready in ${sheets.otherSizes.map(sizeLabel).join(', ')}` : ''}.</p>
-              ) : sheets.files.map(file => {
-                const label = `${name}${sheets.files.length > 1 && pageLabel(file.page) ? ` · ${pageLabel(file.page)}` : ''}`;
-                return (
-                  <div key={file.id} className="v3t-ws-file">
-                    <SheetPreview file={file} alt={label} onOpen={url => setZoom({ url, title: label, file })} />
-                    <button type="button" className="btn btn-outline v3t-download" onClick={() => void download(file, `${course.title} ${label}`)} disabled={downloadingId === file.id}>
-                      {downloadingId === file.id ? <><RefreshCw size={17} className="v2s-spin" /> Preparing…</> : <><Download size={17} /> Download{file.sizeCode ? ` · ${sizeLabel(file.sizeCode)}` : ''}</>}
-                    </button>
-                  </div>
-                );
-              })}
-              {course.enrolled && (
-                <button type="button" className={`v3t-check${done ? ' is-on' : ''}`} onClick={() => void setDone(f.step, !done)} aria-pressed={done}>
-                  <span className="v3t-check-box">{done && <Check size={14} strokeWidth={3} />}</span> I have practiced this sheet
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {printNote && <p className="v3t-print-note"><Printer size={16} aria-hidden="true" /> {printNote}</p>}
 
       <section className={`v3t-final${completed ? ' is-complete' : ''}`} id="v3t-final">
         <span className="v3t-final-icon" aria-hidden="true">{completed ? <Award size={28} /> : <Send size={26} />}</span>

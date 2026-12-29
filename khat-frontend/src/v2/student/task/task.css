@@ -154,10 +154,8 @@
 /* mashq */
 .v3t-size-bar{position:sticky;top:0;z-index:15;margin:0 0 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--v3t-pen) 45%,var(--line));border-radius:var(--v3t-r);background:var(--v3t-pen-soft);backdrop-filter:blur(6px)}
 .v3t-size-bar .v3t-size{margin:0}
-.v3t-ws-grid{display:grid;gap:14px;margin:0 0 14px;padding:0;list-style:none}
-@media (min-width:640px){.v3t-ws-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1000px){.v3t-ws-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.v3t-ws{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--v3t-r);background:var(--card)}
+.v3t-ws-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(130px,28%),1fr));gap:12px;margin:0 0 14px;padding:0;list-style:none}
+.v3t-ws{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:var(--v3t-r);background:var(--card)}
 .v3t-ws.is-done{border-color:color-mix(in srgb,var(--v3t-ok) 45%,var(--line))}
 .v3t-ws-head{display:flex;align-items:center;gap:10px;min-height:30px}
 .v3t-ws-head strong{flex:1;font-size:var(--v3t-fs-md)}
@@ -210,6 +208,12 @@
 .v3t-task:has(.v2-sheet-backdrop,.modal-backdrop,.v2-viewer,.v2-annotate-overlay) .v3t-stepnav{display:none}
 
 /* audit 30: worksheet thumbnails sit at the top of their frame — no empty band above a wide sheet on desktop */
-.v3t-ws .v3t-thumb{place-items:start center;aspect-ratio:auto;max-height:420px}
-.v3t-ws .v3t-thumb img{height:auto;max-height:420px;object-position:top center}
+.v3t-ws .v3t-thumb{place-items:start center;aspect-ratio:auto;min-height:200px;max-height:72vh}
+.v3t-ws .v3t-thumb img{height:auto;max-height:72vh;object-position:top center}
+.v3t-ws-pick .v3t-thumb{cursor:pointer}
+.v3t-ws-pick .v3t-thumb img{position:absolute;inset:0}
+.v3t-ws-pick .v3t-thumb:hover{border-color:var(--v3t-pen)}
+.v3t-ws-pick.is-current .v3t-thumb{border-color:var(--v3t-pen);box-shadow:0 0 0 2px var(--v3t-pen)}
+.v3t-ws-pick-name{display:block;margin-top:6px;overflow:hidden;color:var(--ink);font-size:var(--v3t-fs-xs);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.v3t-ws-pick-name svg{display:inline;color:var(--v3t-ok);vertical-align:-2px}
 .v3t-ws-grid{align-items:start}
