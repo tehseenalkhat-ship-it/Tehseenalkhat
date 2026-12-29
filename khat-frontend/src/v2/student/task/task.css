@@ -180,7 +180,7 @@
 .v3t-zoom-bar{display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px) 16px;padding-top:calc(10px + env(safe-area-inset-top))}
 .v3t-zoom-title{flex:1;min-width:0;overflow:hidden;font-size:var(--v3t-fs-md,16px);text-overflow:ellipsis;white-space:nowrap}
 .v3t-zoom-close{display:grid;place-items:center;width:46px;height:46px;border:1px solid rgba(255,255,255,.25);border-radius:4px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
-.v3t-zoom-stage{position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:zoom-in;user-select:none}
+.v3t-zoom-stage{position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;place-items:center;overflow:hidden;touch-action:none;cursor:zoom-in;user-select:none}
 .v3t-zoom-stage.is-zoomed{cursor:grab}
 .v3t-zoom-stage img{max-width:96vw;max-height:100%;object-fit:contain;background:#fff;transform-origin:center;transition:transform .05s linear;will-change:transform}
 .v3t-zoom-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;padding:10px 12px}

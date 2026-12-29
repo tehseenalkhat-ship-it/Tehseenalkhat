@@ -169,8 +169,7 @@ export function usePinchViewer(natural: { w: number; h: number } | null) {
       const r = vp.getBoundingClientRect();
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) pz.zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
-      else if (pz.s > 1.02) pz.panBy(-e.deltaX, -e.deltaY);
-      else pz.zoomAt(Math.exp(-e.deltaY * 0.002), e.clientX - r.left, e.clientY - r.top);
+      else if (pz.s > 1.02) pz.panBy(-e.deltaX, -e.deltaY); // plain scrolling moves, it never zooms
     };
     vp.addEventListener('wheel', wheel, { passive: false });
     return () => vp.removeEventListener('wheel', wheel);

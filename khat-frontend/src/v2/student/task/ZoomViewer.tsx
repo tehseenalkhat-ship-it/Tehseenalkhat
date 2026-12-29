@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Minus, Plus, RefreshCw, RotateCcw, X } from 'lucide-react';
 
@@ -7,7 +7,8 @@ const MAX = 6;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
- * Full-screen image viewer: pinch / wheel / buttons to zoom, drag to move, double-tap to zoom in or out,
+ * Full-screen image viewer: opens with the whole sheet visible. Pinch / Ctrl + wheel / buttons to zoom, drag or
+ * scroll to move (scrolling alone never zooms), double-tap to zoom in or out,
  * plus a Download button. Works with finger, Apple Pencil and mouse.
  */
 export function ZoomViewer({ url, title, onClose, onDownload, downloading = false, footer }: {
@@ -18,8 +19,9 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
   downloading?: boolean;
   footer?: React.ReactNode;
 }) {
-  const [scale, setScale] = useState(1);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  const { scale } = view;
+  const imgRef = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; scale: number } | null>(null);
   const lastTap = useRef(0);
@@ -38,13 +40,25 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
 
-  const applyScale = useCallback((next: number) => {
-    const value = clamp(next, MIN, MAX);
-    setScale(value);
-    if (value === 1) setPos({ x: 0, y: 0 });
-  }, []);
-  const zoomBy = (factor: number) => setScale(current => { const value = clamp(current * factor, MIN, MAX); if (value === 1) setPos({ x: 0, y: 0 }); return value; });
-  const reset = () => { setScale(1); setPos({ x: 0, y: 0 }); };
+  /** Keeps the sheet on screen: it can only move as far as its own edges. */
+  const bounded = (s: number, x: number, y: number) => {
+    const stage = stageRef.current, img = imgRef.current;
+    if (!stage || !img) return { scale: s, x: 0, y: 0 };
+    const mx = Math.max(0, (img.offsetWidth * s - stage.clientWidth) / 2);
+    const my = Math.max(0, (img.offsetHeight * s - stage.clientHeight) / 2);
+    return { scale: s, x: clamp(x, -mx, mx), y: clamp(y, -my, my) };
+  };
+  /** Zooms around a point on the screen (default: the middle). */
+  const zoomTo = (next: (current: number) => number, at?: { clientX: number; clientY: number }) => setView(v => {
+    const s = clamp(next(v.scale), MIN, MAX);
+    const box = stageRef.current?.getBoundingClientRect();
+    const cx = at && box ? at.clientX - box.left - box.width / 2 : 0;
+    const cy = at && box ? at.clientY - box.top - box.height / 2 : 0;
+    return bounded(s, cx - (cx - v.x) * (s / v.scale), cy - (cy - v.y) * (s / v.scale));
+  });
+  const zoomBy = (factor: number, at?: { clientX: number; clientY: number }) => zoomTo(current => current * factor, at);
+  const moveBy = (dx: number, dy: number) => setView(v => bounded(v.scale, v.x + dx, v.y + dy));
+  const reset = () => setView({ scale: 1, x: 0, y: 0 });
 
   const onPointerDown = (event: React.PointerEvent) => {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -54,7 +68,7 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
       pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale };
     } else if (pointers.current.size === 1) {
       const now = Date.now();
-      if (now - lastTap.current < 300) { if (scale > 1) reset(); else applyScale(2.5); lastTap.current = 0; }
+      if (now - lastTap.current < 300) { if (scale > 1) reset(); else zoomBy(2.5, event); lastTap.current = 0; }
       else lastTap.current = now;
     }
   };
@@ -65,9 +79,10 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
     pointers.current.set(event.pointerId, current);
     if (pointers.current.size === 2 && pinch.current) {
       const [a, b] = [...pointers.current.values()];
-      applyScale(pinch.current.scale * (Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pinch.current.dist)));
+      const next = pinch.current.scale * (Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pinch.current.dist));
+      zoomTo(() => next, { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
     } else if (pointers.current.size === 1 && scale > 1) {
-      setPos(p => ({ x: p.x + current.x - previous.x, y: p.y + current.y - previous.y }));
+      moveBy(current.x - previous.x, current.y - previous.y);
     }
   };
   const onPointerUp = (event: React.PointerEvent) => {
@@ -78,9 +93,17 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const onWheel = (event: WheelEvent) => { event.preventDefault(); zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15); };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : 1; // Firefox reports lines, not pixels
+      // Browsers send a trackpad pinch as Ctrl + wheel.
+      if (event.ctrlKey || event.metaKey) zoomBy(Math.exp(-clamp(event.deltaY * unit, -30, 30) * 0.01), event);
+      else if (event.shiftKey && !event.deltaX) moveBy(-event.deltaY * unit, 0);
+      else moveBy(-event.deltaX * unit, -event.deltaY * unit);
+    };
     stage.addEventListener('wheel', onWheel, { passive: false });
     return () => stage.removeEventListener('wheel', onWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return createPortal(
@@ -97,7 +120,7 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <img src={url} alt={title} draggable={false} style={{ transform: `translate(${pos.x}px, ${pos.y}px) scale(${scale})` }} />
+        <img ref={imgRef} src={url} alt={title} draggable={false} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${scale})` }} />
       </div>
       <div className="v3t-zoom-tools">
         <div className="v3t-zoom-group" role="group" aria-label="Zoom">
@@ -113,7 +136,7 @@ export function ZoomViewer({ url, title, onClose, onDownload, downloading = fals
         )}
         {footer}
       </div>
-      <p className="v3t-zoom-hint">Pinch or use + and − to zoom · drag to move · double-tap to zoom in</p>
+      <p className="v3t-zoom-hint">Pinch, double-tap or use + and − to zoom · drag or scroll to move</p>
     </div>,
     document.body,
   );
