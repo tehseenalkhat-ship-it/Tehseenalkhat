@@ -92,6 +92,11 @@ async function main() {
   const reportsPage = await logs('/logs', {}, cookie);
   ok('report text is shown escaped (no HTML injection)', reportsPage.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && !reportsPage.text.includes('<script>alert(1)'));
   ok('new reports show status New', reportsPage.text.includes('b-New'));
+  const has = async (query: string, id: string) => (await logs(`/logs?${query}`, {}, cookie)).text.includes(`id="r-${id}"`);
+  ok('search keeps only matching reports', (await has('q=course+will+not', signed.json.id)) && !(await has('q=course+will+not', anon.json.id)));
+  ok('search treats % as plain text', !(await has('q=Signed%25open', signed.json.id)));
+  ok('the New filter shows new reports, Fixed does not', (await has('show=new&days=1', signed.json.id)) && !(await has('show=fixed', signed.json.id)));
+  ok('unknown filter values fall back to all', await has('show=constructor&days=99', signed.json.id));
   const shotKey = byId[anon.json.id].screenshot;
   ok('screenshot needs the /logs password', (await logs(`/logs/shot?key=${encodeURIComponent(shotKey)}`)).status === 401);
   ok('screenshot is served after sign-in', (await logs(`/logs/shot?key=${encodeURIComponent(shotKey)}`, {}, cookie)).status === 200);
@@ -102,6 +107,7 @@ async function main() {
   const pendingAnon = (await api('/api/reports/pending', { tokens: [anon.json.reporterToken] })).json.reports;
   ok('the anonymous reporter now sees it as fixed, with the note', pendingAnon.length === 1 && pendingAnon[0].fix_note === 'The login button works again.');
   ok('someone else cannot answer it', (await api(`/api/reports/${anon.json.id}/answer`, { answer: 'works' }, otherToken)).status === 403);
+  ok('it moved from the New filter to Fixed', (await has('show=fixed', anon.json.id)) && !(await has('show=new', anon.json.id)));
   ok('"It works now" is saved', (await api(`/api/reports/${anon.json.id}/answer`, { answer: 'works', tokens: [anon.json.reporterToken] })).status === 200);
   ok('it is no longer pending', (await api('/api/reports/pending', { tokens: [anon.json.reporterToken] })).json.reports.length === 0);
   ok('it cannot be answered twice', (await api(`/api/reports/${anon.json.id}/answer`, { answer: 'still', reply: 'x', tokens: [anon.json.reporterToken] })).status === 409);
@@ -113,6 +119,7 @@ async function main() {
   ok('"Still a problem" with reply + screenshot is saved', (await api(`/api/reports/${signed.json.id}/answer`, { answer: 'still', reply: 'Level 3 still shows a blank page', screenshot: TINY_PNG }, studentToken)).status === 200);
   const { rows: [still] } = await pool.query(`SELECT answer, reply, reply_shot, answered_at FROM problem_reports WHERE id = $1`, [signed.json.id]);
   ok('answer, reply and reply screenshot are stored', still.answer === 'still' && still.reply === 'Level 3 still shows a blank page' && still.reply_shot?.startsWith('reports/') && still.answered_at);
+  ok('the "Still a problem" filter finds it', await has('show=still&q=blank+page', signed.json.id));
   const afterStill = await logs('/logs', {}, cookie);
   ok('/logs shows "Still a problem" with their reply', afterStill.text.includes('b-Still') && afterStill.text.includes('Level 3 still shows a blank page'));
   await logs(`/logs/reports/${signed.json.id}/fix`, form({ note: 'Second fix.' }), cookie);
@@ -122,7 +129,7 @@ async function main() {
   const message = `Test browser error ${Date.now()}`;
   ok('a browser error is accepted', (await api('/api/clientlog', { message, url: 'http://localhost/#dashboard' })).status === 202);
   ok('the same error right away is dropped as a duplicate', (await api('/api/clientlog', { message })).json.duplicate === true);
-  ok('it appears on the Errors tab', (await logs('/logs?tab=errors&source=browser', {}, cookie)).text.includes(message));
+  ok('it appears on the Errors tab', (await logs('/logs?tab=errors&show=browser', {}, cookie)).text.includes(message));
   await pool.query(`DELETE FROM error_log WHERE message = $1`, [message]);
 
   console.log('Rate limit');
